@@ -753,6 +753,7 @@
     .login-brand .logo-text .ss, .login-brand .logo-text .servicios { color: #fff; }
     .login-brand p { color: rgba(255,255,255,.88); text-transform: none; letter-spacing: 0; font-size: .95rem; }
     .login-card { border-radius: 14px; }
+    .login-modo { align-self: center; margin-top: 14px; padding: 10px 12px; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; font-size: .9rem; cursor: pointer; }
     /* Marca: logo SSServicios en el ingreso e isotipo en la barra */
     .logo-ss { display: block; width: 240px; max-width: 100%; height: auto; }
     .login-brand { gap: 6px; }
@@ -1103,7 +1104,7 @@
       <!-- Panel derecho: formulario -->
       <div class="login-right">
         <div class="form-group">
-          <label>Usuario</label>
+          <label id="login-etiqueta" for="login-tecnico">Usuario</label>
           <select id="login-tecnico">
             <option value="">— seleccioná un técnico —</option>
           </select>
@@ -1116,6 +1117,7 @@
           <button class="btn btn-primary" id="btn-login" style="flex:1;">Ingresar</button>
         </div>
         <div class="error-msg" id="login-error"></div>
+        <button type="button" class="login-modo" id="login-modo">Acceso de gestión</button>
       </div>
     </div>
   </div>
@@ -1894,24 +1896,27 @@ async function cargarLocalidades() {
 }
 
 const esTecnico = t => ['tecnico', 'tecnico_rei'].includes(String(t.rol || 'tecnico').trim().toLowerCase());
+// Ingreso en dos modos: técnicos (por defecto) y gestión (supervisores, gerentes y administradores), todos por nombre
+let loginSup = false, listaLogin = [];
 function llenarSelectTecnicos(lista) {
+  listaLogin = lista || [];
   const sel = document.getElementById('login-tecnico'), elegido = sel.value;
-  sel.innerHTML = '<option value="">— seleccioná tu nombre —</option>';
-  const grupo = (titulo, ops) => {
-    if (!ops.length) return;
-    const g = document.createElement('optgroup');
-    g.label = titulo;
-    g.append(...ops);
-    sel.appendChild(g);
-  };
-  grupo('Técnicos', lista.filter(esTecnico).map(t => new Option(t.nombre, t.nombre)));
-  grupo('Supervisión', lista.filter(t => !esTecnico(t)).map(t => new Option(`${t.nombre} (${(ROL_NOMBRES[t.rol] || t.rol).toLowerCase()})`, t.nombre)));
-  // Ingreso por zona: alcanza con el PIN de supervisión
-  grupo('Ingreso por zona', ['ZN', 'RG', 'ZC'].map(z => new Option(`Admin ${z}`, `__ADMIN_${z}__`)));
+  sel.innerHTML = `<option value="">${loginSup ? '— seleccioná —' : '— seleccioná tu nombre —'}</option>`;
+  document.getElementById('login-etiqueta').textContent = loginSup ? 'Gestión' : 'Usuario';
+  document.getElementById('login-modo').textContent = loginSup ? '← Volver al ingreso de técnicos' : 'Acceso de gestión';
+  if (!loginSup) sel.append(...lista.filter(esTecnico).map(t => new Option(t.nombre, t.nombre)));
+  else sel.append(...lista.filter(t => !esTecnico(t)).map(t => new Option(`${t.nombre} (${(ROL_NOMBRES[t.rol] || t.rol).toLowerCase()})`, t.nombre)));
   if ([...sel.options].some(o => o.value === elegido)) sel.value = elegido;   // ya había elegido mientras cargaba
 }
 
 document.getElementById('btn-login').addEventListener('click', intentarLogin);
+document.getElementById('login-modo').addEventListener('click', () => {
+  loginSup = !loginSup;
+  document.getElementById('login-tecnico').value = '';
+  document.getElementById('login-error').textContent = '';
+  llenarSelectTecnicos(listaLogin);
+  document.getElementById('login-tecnico').focus();
+});
 
 // Enter en el campo PIN activa el login
 document.getElementById('pin-input').addEventListener('keydown', e => {
@@ -4248,6 +4253,7 @@ function cerrarSesion() {
   document.querySelectorAll('.modal-overlay.open, .modal-usuario-overlay.open').forEach(m => m.classList.remove('open'));
 
   document.getElementById('pin-input').value = '';
+  if (loginSup) { loginSup = false; llenarSelectTecnicos(listaLogin); }   // al salir vuelve al ingreso de técnicos
   document.getElementById('login-tecnico').value = '';
   document.getElementById('login-error').textContent = '';
   mostrarPantalla('login');
